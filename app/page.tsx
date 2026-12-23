@@ -7,13 +7,13 @@ interface Message {
   text: string;
 }
 
+const INITIAL_MESSAGE: Message = {
+  role: "bot",
+  text: "Сайн байна уу! 👋\nSISPro, SISOne болон USG Ochloo Express хүргэлтийн талаар танд юугаар туслах вэ?",
+};
+
 export default function Home() {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      role: "bot",
-      text: "Сайн байна уу! SISPro, SISOne болон USG Ochloo Express хүргэлтийн талаар танд юугаар туслах вэ?",
-    },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -54,49 +54,90 @@ export default function Home() {
     }
   };
 
+  const resetChat = () => {
+    if (loading) return;
+    setMessages([INITIAL_MESSAGE]);
+    setInput("");
+  };
+
   const quickQuestions = [
-    "Standard багцын үнэ хэд вэ?",
-    "Хүргэлтийн үнэ ба хуваарь?",
-    "SISOne дангаар нь авч болох уу?",
+    "💳 Standard багцын үнэ?",
+    "🚚 Хүргэлтийн үнэ ба хуваарь?",
+    "📦 SISOne дангаар нь авч болох уу?",
   ];
 
   return (
-    <main className="min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-2xl h-[85vh] bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+    <main className="relative min-h-screen bg-[#0b0f19] text-zinc-100 flex items-center justify-center p-3 sm:p-6 overflow-hidden">
+      {/* Ambient Background Glows */}
+      <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-indigo-600/20 blur-[120px]" />
+      <div className="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-cyan-500/20 blur-[120px]" />
+
+      {/* Chat Card */}
+      <div className="relative w-full max-w-2xl h-[90vh] sm:h-[85vh] bg-zinc-900/75 backdrop-blur-xl border border-white/10 rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.6)] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-zinc-800 flex items-center justify-between bg-zinc-900/90">
-          <div>
-            <h1 className="text-lg font-semibold text-white">SISPro & Ochloo Туслах</h1>
-            <p className="text-xs text-zinc-400">24/7 AI дэмжлэг</p>
+        <header className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-zinc-900/60">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+              <span className="text-lg">🤖</span>
+            </div>
+            <div>
+              <h1 className="text-base font-semibold text-white tracking-tight">
+                SISPro & Ochloo Туслах
+              </h1>
+              <div className="flex items-center gap-1.5 text-xs text-emerald-400">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                </span>
+                24/7 Онлайн AI дэмжлэг
+              </div>
+            </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            Онлайн
-          </span>
-        </div>
+
+          <button
+            onClick={resetChat}
+            title="Шинэ чат эхлүүлэх"
+            className="text-xs text-zinc-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1.5 rounded-xl transition cursor-pointer"
+          >
+            Шинээр
+          </button>
+        </header>
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           {messages.map((m, i) => (
             <div
               key={i}
-              className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
+              className={`flex items-end gap-2.5 ${
+                m.role === "user" ? "justify-end" : "justify-start"
+              }`}
             >
+              {m.role === "bot" && (
+                <div className="w-7 h-7 shrink-0 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-400 flex items-center justify-center text-xs shadow">
+                  ✦
+                </div>
+              )}
               <div
-                className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
+                className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap shadow-sm ${
                   m.role === "user"
-                    ? "bg-blue-600 text-white rounded-br-sm"
-                    : "bg-zinc-800 text-zinc-100 rounded-bl-sm border border-zinc-700/60"
+                    ? "bg-gradient-to-r from-indigo-600 to-blue-600 text-white rounded-br-sm"
+                    : "bg-zinc-800/90 text-zinc-100 rounded-bl-sm border border-white/10"
                 }`}
               >
                 {m.text}
               </div>
             </div>
           ))}
+
           {loading && (
-            <div className="flex justify-start">
-              <div className="bg-zinc-800 border border-zinc-700/60 text-zinc-400 text-sm px-4 py-2.5 rounded-2xl rounded-bl-sm">
-                Бодож байна...
+            <div className="flex items-end gap-2.5 justify-start">
+              <div className="w-7 h-7 shrink-0 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-400 flex items-center justify-center text-xs shadow">
+                ✦
+              </div>
+              <div className="bg-zinc-800/90 border border-white/10 px-4 py-3 rounded-2xl rounded-bl-sm flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce [animation-delay:-0.3s]" />
+                <span className="w-2 h-2 rounded-full bg-blue-400 animate-bounce [animation-delay:-0.15s]" />
+                <span className="w-2 h-2 rounded-full bg-indigo-400 animate-bounce" />
               </div>
             </div>
           )}
@@ -104,12 +145,13 @@ export default function Home() {
         </div>
 
         {/* Quick Questions */}
-        <div className="px-4 py-2 border-t border-zinc-800/80 flex gap-2 overflow-x-auto">
+        <div className="px-4 py-2.5 border-t border-white/5 flex gap-2 overflow-x-auto no-scrollbar">
           {quickQuestions.map((q) => (
             <button
               key={q}
               onClick={() => sendMessage(q)}
-              className="shrink-0 text-xs bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3 py-1.5 rounded-full border border-zinc-700 transition"
+              disabled={loading}
+              className="shrink-0 text-xs bg-white/5 hover:bg-indigo-500/20 hover:border-indigo-400/40 text-zinc-200 px-3.5 py-2 rounded-full border border-white/10 transition cursor-pointer disabled:opacity-40"
             >
               {q}
             </button>
@@ -122,19 +164,19 @@ export default function Home() {
             e.preventDefault();
             sendMessage();
           }}
-          className="p-4 border-t border-zinc-800 flex gap-2 bg-zinc-900"
+          className="p-3 sm:p-4 border-t border-white/10 flex items-center gap-2 bg-zinc-900/80"
         >
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Асуултаа энд бичнэ үү..."
-            className="flex-1 bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-400 focus:outline-none focus:border-blue-500"
+            className="flex-1 bg-zinc-800/80 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-400 transition"
           />
           <button
             type="submit"
             disabled={loading || !input.trim()}
-            className="bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white text-sm font-medium px-5 py-2.5 rounded-xl transition"
+            className="bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 disabled:opacity-40 text-white text-sm font-medium px-5 py-3 rounded-2xl shadow-lg shadow-indigo-500/20 transition cursor-pointer"
           >
             Илгээх
           </button>
