@@ -53,7 +53,7 @@ ${knowledgeBase}`,
         role: m.role === "user" ? "user" : "model",
         parts: [{ text: (m.content ?? m.text ?? "").trim().slice(0, 4000) }],
       }))
-      .filter((m) => m.parts[0].text.length > 0);
+      .filter((m) => (m.parts[0]?.text ?? "").length > 0);
 
     // Gemini API нь history заавал "user" ролоор эхлэхийг шаарддаг
     const firstUserIndex = past.findIndex((m) => m.role === "user");
@@ -63,10 +63,11 @@ ${knowledgeBase}`,
     const history: Content[] = [];
     for (const msg of sliced) {
       const prev = history[history.length - 1];
+      const text = msg.parts[0]?.text ?? "";
       if (prev && prev.role === msg.role) {
-        prev.parts.push({ text: msg.parts[0].text });
+        prev.parts.push({ text });
       } else {
-        history.push(msg);
+        history.push({ role: msg.role, parts: [{ text }] });
       }
     }
 
