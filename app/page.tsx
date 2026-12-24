@@ -248,40 +248,103 @@ function Sidebar({
 
 function StartScreen({ onAsk }: { onAsk: (q: string) => void }) {
   return (
-    <div className="my-auto py-8">
-      <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
-        <div className="relative shrink-0">
+    <div className="my-auto py-8 sm:py-12">
+      {/* Том Hero хэсэг */}
+      <div className="flex flex-col items-center text-center">
+        <div className="relative mb-6">
           <div
             aria-hidden
-            className="absolute inset-0 -z-10 scale-125 rounded-full bg-ochloo/25 blur-2xl"
+            className="absolute inset-0 -z-10 scale-150 rounded-full bg-gradient-to-tr from-accent/30 via-ochloo/25 to-transparent blur-3xl"
           />
           <motion.img
             src="/usg-mascot.png"
             alt="USG Ochloo Туслах"
-            animate={{ y: [0, -10, 0], rotate: [-2, 2, -2] }}
+            animate={{ y: [0, -10, 0], rotate: [-1.5, 1.5, -1.5] }}
             transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-            className="size-32 object-contain drop-shadow-[0_12px_24px_rgba(255,106,43,0.28)] sm:size-36"
+            className="size-36 object-contain drop-shadow-[0_16px_32px_rgba(255,106,43,0.3)] sm:size-44"
           />
         </div>
 
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
+          transition={{ duration: 0.35 }}
+          className="mb-3 inline-flex items-center gap-2 rounded-full border border-line/80 bg-card/70 px-3.5 py-1 text-xs font-medium text-secondary backdrop-blur-sm"
         >
-          <h1 className="text-[28px] font-medium leading-9 text-balance sm:text-[32px] sm:leading-10">
-            Багц, хүргэлтийн талаар юу мэдмээр байна?
-          </h1>
-          <p className="mt-2 text-base leading-6 text-pretty text-secondary">
-            Сайн байна уу. SISPro, SISOne болон USG Ochloo Express-ийн талаар асуугаарай.
-          </p>
+          <span className="size-2 rounded-full bg-ochloo" />
+          Албан ёсны AI туслах • 24/7
+        </motion.div>
+
+        <motion.h1
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.05 }}
+          className="max-w-2xl text-3xl font-semibold tracking-tight text-balance sm:text-5xl sm:leading-[1.15]"
+        >
+          <span className="text-accent-ink">SISPro</span> &{" "}
+          <span className="text-ochloo-ink">Ochloo</span>
+          <span className="mt-1 block text-ink">танд тусална</span>
+        </motion.h1>
+
+        <motion.p
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.1 }}
+          className="mt-4 max-w-xl text-base leading-6 text-pretty text-secondary sm:text-lg"
+        >
+          Системийн багц, автомат мессенжер холболт болон Улаанбаатар хотын хүргэлтийн талаар хүссэнээ асуугаарай.
+        </motion.p>
+
+        {/* Том үйлдлийн товчнууд */}
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.16 }}
+          className="mt-6 flex flex-wrap items-center justify-center gap-3"
+        >
+          <button
+            type="button"
+            onClick={() => onAsk("SISPro багцуудын үнэ, боломжуудыг харьцуулж өгөөч?")}
+            className="rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-white shadow-md shadow-accent/20 transition-all hover:-translate-y-0.5 hover:bg-accent-hover"
+          >
+            Багцын үнэ харах
+          </button>
+          <button
+            type="button"
+            onClick={() => onAsk("Хүргэлтийн үнэ ба хуваарь?")}
+            className="rounded-xl border border-ochloo/50 bg-card/80 px-5 py-2.5 text-sm font-medium text-ochloo-ink backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:bg-raised"
+          >
+            Хүргэлт шалгах
+          </button>
+        </motion.div>
+
+        {/* Итгэл төрүүлэх жижиг тоон үзүүлэлтүүд */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.45, delay: 0.22 }}
+          className="mt-8 grid w-full max-w-xl grid-cols-3 gap-3 border-y border-line/60 py-4 text-center"
+        >
+          <div>
+            <p className="text-lg font-semibold text-ink tabular-nums sm:text-xl">30+</p>
+            <p className="text-xs text-muted">Гэрээт харилцагч</p>
+          </div>
+          <div>
+            <p className="text-lg font-semibold text-ink tabular-nums sm:text-xl">100+</p>
+            <p className="text-xs text-muted">Жолооч</p>
+          </div>
+          <div>
+            <p className="text-lg font-semibold text-ink tabular-nums sm:text-xl">{deliveryPrice}</p>
+            <p className="text-xs text-muted">Хот дотор хүргэлт</p>
+          </div>
         </motion.div>
       </div>
 
+      {/* Багц ба Хүргэлтийн картууд */}
       <motion.div
-        initial={{ opacity: 0, y: 16 }}
+        initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, delay: 0.12 }}
+        transition={{ duration: 0.45, delay: 0.26 }}
         className="mt-8 grid gap-4 md:grid-cols-2"
       >
         <motion.section
