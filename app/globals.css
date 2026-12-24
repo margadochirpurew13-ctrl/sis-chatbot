@@ -17,24 +17,28 @@
   --ochloo: #f04a0a;
   --ochloo-ink: #bf3600;
   --danger: #c62828;
+  --glow-ochloo: rgb(240 74 10 / 0.06);
+  --glow-accent: rgb(36 72 224 / 0.05);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #131417;
-    --card: #1a1b1f;
-    --raised: #25272c;
+    --page: #0b1020;
+    --card: #12182b;
+    --raised: #1a223a;
     --line: rgb(237 238 241 / 0.1);
     --ink: #edeef1;
-    --secondary: #a9adb7;
-    --muted: #8d929d;
+    --secondary: #a9b1c6;
+    --muted: #848da6;
     --accent: #3d63ff;
     --accent-hover: #3156ee;
     --accent-ink: #92a8ff;
-    --accent-soft: #232b47;
+    --accent-soft: #1d284d;
     --ochloo: #ff6a2b;
     --ochloo-ink: #ff8f5e;
     --danger: #f07178;
+    --glow-ochloo: rgb(255 106 43 / 0.1);
+    --glow-accent: rgb(61 99 255 / 0.09);
   }
 }
 
@@ -57,7 +61,11 @@
 }
 
 body {
-  background: var(--page);
+  background-color: var(--page);
+  background-image:
+    radial-gradient(650px circle at 12% 8%, var(--glow-ochloo), transparent 60%),
+    radial-gradient(550px circle at 88% 92%, var(--glow-accent), transparent 60%);
+  background-attachment: fixed;
   color: var(--ink);
 }
 

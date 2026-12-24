@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { motion } from "framer-motion";
 import {
   contacts,
   deliveryPrice,
@@ -15,14 +16,15 @@ interface Message {
   role: "user" | "bot";
   text: string;
   failed?: boolean;
+  isNew?: boolean;
 }
 
-function Icon({ children }: { children: ReactNode }) {
+function Icon({ children, size = 18 }: { children: ReactNode; size?: number }) {
   return (
     <svg
       aria-hidden
-      width="18"
-      height="18"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -51,16 +53,121 @@ const PhoneIcon = () => (
     <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
   </Icon>
 );
+const CopyIcon = () => (
+  <Icon size={14}>
+    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+  </Icon>
+);
+const CheckIcon = () => (
+  <Icon size={14}>
+    <polyline points="20 6 9 17 4 12" />
+  </Icon>
+);
+
+function MascotAvatar({ thinking = false }: { thinking?: boolean }) {
+  return (
+    <motion.div
+      animate={
+        thinking
+          ? { rotate: [-10, 10, -10], scale: [1, 1.08, 1] }
+          : { y: [0, -2, 0] }
+      }
+      transition={
+        thinking
+          ? { duration: 1.0, repeat: Infinity, ease: "easeInOut" }
+          : { duration: 3, repeat: Infinity, ease: "easeInOut" }
+      }
+      className="relative flex size-9 shrink-0 items-center justify-center rounded-full border border-ochloo/40 bg-[#162447]/80 p-0.5 shadow-sm shadow-ochloo/20"
+    >
+      <img
+        src="/usg-mascot.png"
+        alt="USG Туслах"
+        className="h-full w-full object-contain"
+      />
+    </motion.div>
+  );
+}
+
+function BotMessage({ text, isNew = false }: { text: string; isNew?: boolean }) {
+  const [displayed, setDisplayed] = useState(isNew ? "" : text);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!isNew) {
+      setDisplayed(text);
+      return;
+    }
+    let i = 0;
+    const chunk = Math.max(2, Math.ceil(text.length / 80));
+    const timer = setInterval(() => {
+      i += chunk;
+      if (i >= text.length) {
+        setDisplayed(text);
+        clearInterval(timer);
+      } else {
+        setDisplayed(text.slice(0, i));
+      }
+    }, 18);
+    return () => clearInterval(timer);
+  }, [text, isNew]);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // clipboard зөвшөөрөлгүй үед алгасна
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+      className="flex items-start gap-3"
+    >
+      <MascotAvatar />
+      <div className="min-w-0 flex-1">
+        <Reply text={displayed} />
+        <div className="mt-2 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="flex items-center gap-1.5 rounded-md border border-line/70 bg-card/50 px-2 py-1 text-xs text-muted transition-colors hover:bg-raised hover:text-ink"
+          >
+            {copied ? (
+              <>
+                <CheckIcon />
+                Хуулагдлаа
+              </>
+            ) : (
+              <>
+                <CopyIcon />
+                Хуулах
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
 
 function Wordmark() {
   return (
-    <>
-      <p className="text-base font-semibold leading-6">
-        <span className="text-accent-ink">SISPro</span> &{" "}
-        <span className="text-ochloo-ink">Ochloo</span> Туслах
-      </p>
-      <p className="text-[13px] leading-5 text-muted">AI туслах, 24/7</p>
-    </>
+    <div className="flex items-center gap-2.5">
+      <MascotAvatar />
+      <div>
+        <p className="text-base font-semibold leading-5">
+          <span className="text-accent-ink">SISPro</span> &{" "}
+          <span className="text-ochloo-ink">Ochloo</span>
+        </p>
+        <p className="text-[12px] leading-4 text-muted">AI туслах, 24/7</p>
+      </div>
+    </div>
   );
 }
 
@@ -76,8 +183,8 @@ function Sidebar({
   onReset: () => void;
 }) {
   return (
-    <aside className="hidden w-72 shrink-0 flex-col overflow-y-auto border-r border-line p-4 lg:flex">
-      <div className="px-2 pt-1">
+    <aside className="hidden w-72 shrink-0 flex-col overflow-y-auto border-r border-line/80 bg-page/70 p-4 backdrop-blur-md lg:flex">
+      <div className="px-1 pt-1">
         <Wordmark />
       </div>
 
@@ -85,7 +192,7 @@ function Sidebar({
         type="button"
         onClick={onReset}
         disabled={!canReset}
-        className="mt-6 flex h-10 shrink-0 items-center gap-2 rounded-lg border border-line bg-card px-3 text-sm font-medium transition-colors hover:bg-raised disabled:text-muted disabled:hover:bg-card"
+        className="mt-6 flex h-10 shrink-0 items-center gap-2 rounded-lg border border-line bg-card/80 px-3 text-sm font-medium transition-colors hover:bg-raised disabled:text-muted disabled:hover:bg-card/80"
       >
         <NewChatIcon />
         Шинэ яриа
@@ -142,15 +249,46 @@ function Sidebar({
 function StartScreen({ onAsk }: { onAsk: (q: string) => void }) {
   return (
     <div className="my-auto py-8">
-      <h1 className="text-[28px] font-medium leading-9 text-balance sm:text-[32px] sm:leading-10">
-        Багц, хүргэлтийн талаар юу мэдмээр байна?
-      </h1>
-      <p className="mt-2 text-base leading-6 text-pretty text-secondary">
-        Сайн байна уу. SISPro, SISOne болон USG Ochloo Express-ийн талаар асуугаарай.
-      </p>
+      <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
+        <div className="relative shrink-0">
+          <div
+            aria-hidden
+            className="absolute inset-0 -z-10 scale-125 rounded-full bg-ochloo/25 blur-2xl"
+          />
+          <motion.img
+            src="/usg-mascot.png"
+            alt="USG Ochloo Туслах"
+            animate={{ y: [0, -10, 0], rotate: [-2, 2, -2] }}
+            transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+            className="size-32 object-contain drop-shadow-[0_12px_24px_rgba(255,106,43,0.28)] sm:size-36"
+          />
+        </div>
 
-      <div className="mt-8 grid gap-4 md:grid-cols-2">
-        <section className="flex flex-col rounded-2xl border border-line bg-card p-2">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+        >
+          <h1 className="text-[28px] font-medium leading-9 text-balance sm:text-[32px] sm:leading-10">
+            Багц, хүргэлтийн талаар юу мэдмээр байна?
+          </h1>
+          <p className="mt-2 text-base leading-6 text-pretty text-secondary">
+            Сайн байна уу. SISPro, SISOne болон USG Ochloo Express-ийн талаар асуугаарай.
+          </p>
+        </motion.div>
+      </div>
+
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, delay: 0.12 }}
+        className="mt-8 grid gap-4 md:grid-cols-2"
+      >
+        <motion.section
+          whileHover={{ y: -3 }}
+          transition={{ type: "spring", stiffness: 300, damping: 24 }}
+          className="flex flex-col rounded-2xl border border-line bg-card/75 p-2 backdrop-blur-sm transition-colors hover:border-accent/50"
+        >
           <header className="flex h-10 items-center justify-between gap-3 px-3 pt-3">
             <h2 className="font-medium text-accent-ink">SISPro багц</h2>
             <p className="text-[13px] text-muted">сард, НӨАТ-гүй</p>
@@ -174,12 +312,14 @@ function StartScreen({ onAsk }: { onAsk: (q: string) => void }) {
               </li>
             ))}
           </ul>
-        </section>
+        </motion.section>
 
-        <button
+        <motion.button
+          whileHover={{ y: -3 }}
+          transition={{ type: "spring", stiffness: 300, damping: 24 }}
           type="button"
           onClick={() => onAsk("Хүргэлтийн үнэ ба хуваарь?")}
-          className="rounded-2xl border border-line bg-card p-5 text-left transition-colors hover:bg-raised"
+          className="rounded-2xl border border-line bg-card/75 p-5 text-left backdrop-blur-sm transition-colors hover:border-ochloo/60 hover:bg-raised/80"
         >
           <span className="flex h-7 items-center justify-between gap-3">
             <span className="font-medium text-ochloo-ink">Ochloo хүргэлт</span>
@@ -214,8 +354,8 @@ function StartScreen({ onAsk }: { onAsk: (q: string) => void }) {
               );
             })}
           </span>
-        </button>
-      </div>
+        </motion.button>
+      </motion.div>
     </div>
   );
 }
@@ -226,7 +366,6 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const lastQuestionRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  // Яриаг шинээр эхлүүлэхэд өмнөх хүсэлтийн хариуг хаяна.
   const conversation = useRef(0);
 
   const started = messages.length > 0;
@@ -257,7 +396,7 @@ export default function Home() {
       });
       const data = await res.json();
       reply = data.reply
-        ? { role: "bot", text: data.reply }
+        ? { role: "bot", text: data.reply, isNew: true }
         : { role: "bot", text: data.error || "Хариу авахад алдаа гарлаа.", failed: true };
     } catch {
       reply = {
@@ -306,7 +445,7 @@ export default function Home() {
       <Sidebar disabled={loading} canReset={started} onAsk={ask} onReset={reset} />
 
       <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-2 lg:hidden">
+        <header className="flex items-center justify-between gap-2 border-b border-line/80 bg-page/70 px-4 py-2 backdrop-blur-md lg:hidden">
           <div className="min-w-0">
             <Wordmark />
           </div>
@@ -338,15 +477,18 @@ export default function Home() {
             <div role="log" aria-label="Яриа" className={started ? "space-y-6 py-6" : ""}>
               {messages.map((m, i) =>
                 m.role === "user" ? (
-                  <div
+                  <motion.div
                     key={i}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2 }}
                     ref={i === lastQuestion ? lastQuestionRef : undefined}
                     className="flex scroll-mt-6 justify-end"
                   >
                     <p className="max-w-[85%] rounded-2xl bg-accent-soft px-4 py-2.5 text-base leading-6 break-words whitespace-pre-wrap">
                       {m.text}
                     </p>
-                  </div>
+                  </motion.div>
                 ) : m.failed ? (
                   <div key={i} className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <p className="text-base leading-6 text-danger">{m.text}</p>
@@ -361,18 +503,23 @@ export default function Home() {
                     )}
                   </div>
                 ) : (
-                  <Reply key={i} text={m.text} />
+                  <BotMessage key={i} text={m.text} isNew={m.isNew} />
                 )
               )}
               {loading && (
-                <p className="flex items-center gap-3 text-base leading-7 text-muted">
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="flex items-center gap-3 text-base leading-7 text-muted"
+                >
+                  <MascotAvatar thinking />
                   <span aria-hidden className="thinking flex gap-1">
-                    <span className="size-1.5 rounded-full bg-current" />
-                    <span className="size-1.5 rounded-full bg-current" />
-                    <span className="size-1.5 rounded-full bg-current" />
+                    <span className="size-1.5 rounded-full bg-ochloo" />
+                    <span className="size-1.5 rounded-full bg-ochloo" />
+                    <span className="size-1.5 rounded-full bg-ochloo" />
                   </span>
                   Хариу бэлдэж байна
-                </p>
+                </motion.div>
               )}
             </div>
           </div>
@@ -387,7 +534,7 @@ export default function Home() {
                   type="button"
                   disabled={loading}
                   onClick={() => ask(q)}
-                  className="h-10 shrink-0 rounded-lg border border-line bg-card px-3 text-sm text-secondary transition-colors hover:bg-raised disabled:opacity-50"
+                  className="h-10 shrink-0 rounded-lg border border-line bg-card/75 px-3 text-sm text-secondary backdrop-blur-sm transition-colors hover:bg-raised disabled:opacity-50"
                 >
                   {q}
                 </button>
@@ -400,7 +547,7 @@ export default function Home() {
               e.preventDefault();
               submit();
             }}
-            className="flex items-end gap-2 rounded-2xl border border-line bg-card p-2 transition-colors focus-within:border-accent-ink"
+            className="flex items-end gap-2 rounded-2xl border border-line/80 bg-card/75 p-2 shadow-lg shadow-black/20 backdrop-blur-md transition-colors focus-within:border-ochloo/80"
           >
             <textarea
               ref={inputRef}
@@ -415,7 +562,7 @@ export default function Home() {
               }}
               aria-label="Асуулт"
               placeholder="Асуултаа бичнэ үү"
-              className="field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none px-3 py-2.5 text-base leading-6 outline-none placeholder:text-muted"
+              className="field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-base leading-6 outline-none placeholder:text-muted"
             />
             <button
               type="submit"
