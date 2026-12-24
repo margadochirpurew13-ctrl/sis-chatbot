@@ -236,17 +236,24 @@ export default function Home() {
     lastQuestionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [messages, loading]);
 
-  const requestReply = async (nextMessages: Message[]) => {
+  const requestReply = async (text: string, prevMessages: Message[]) => {
     const current = conversation.current;
     setLoading(true);
+
+    const history = prevMessages
+      .filter((m) => !m.failed)
+      .slice(-20)
+      .map((m) => ({
+        role: m.role === "bot" ? "assistant" : "user",
+        content: m.text,
+      }));
+
     let reply: Message;
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          messages: nextMessages.filter((m) => !m.failed),
-        }),
+        body: JSON.stringify({ message: text, history }),
       });
       const data = await res.json();
       reply = data.reply
@@ -267,9 +274,9 @@ export default function Home() {
   const ask = (value: string) => {
     const text = value.trim();
     if (!text || loading) return;
-    const nextMessages: Message[] = [...messages, { role: "user", text }];
-    setMessages(nextMessages);
-    requestReply(nextMessages);
+    const prevMessages = messages;
+    setMessages((prev) => [...prev, { role: "user", text }]);
+    requestReply(text, prevMessages);
   };
 
   const submit = () => {
@@ -280,9 +287,10 @@ export default function Home() {
 
   const retry = () => {
     if (loading || lastQuestion < 0) return;
-    const nextMessages = messages.slice(0, -1);
-    setMessages(nextMessages);
-    requestReply(nextMessages);
+    const { text } = messages[lastQuestion];
+    const prevMessages = messages.slice(0, lastQuestion);
+    setMessages((prev) => prev.slice(0, -1));
+    requestReply(text, prevMessages);
   };
 
   const reset = () => {
