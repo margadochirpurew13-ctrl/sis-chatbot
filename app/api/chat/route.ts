@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { GoogleGenerativeAI, Content } from "@google/generative-ai";
 import fs from "fs";
 import path from "path";
 
@@ -30,6 +30,7 @@ export async function POST(req: Request) {
 ДҮРЭМ:
 1. SISPro, SISOne, AI Chatbot, багцын үнэ, гэрээ, нэмэлт үйлчилгээ, хүргэлтийн үнэ/хуваарь зэрэг бизнесийн мэдээллийг ЗӨВХӨН доорх мэдлэгийн санд тулгуурлан хариул. Мэдлэгийн санд байхгүй бизнесийн мэдээлэл, үнэ, гэрээний нөхцөл асуувал таамаглахгүйгээр +976 89704470 дугаар эсвэл info@solarcamp.mn хаягаар холбогдохыг зөвлө.
 2. Энгийн мэндчилгээ, талархал, бага зэргийн тоо бодох (жишээ нь үнэ тооцоолох, 1+23 гэх мэт) эсвэл өдөр тутмын ерөнхий асуултанд найрсгаар шууд хариул.
+3. Хэрэглэгч энэ ярианд өөрийн нэр эсвэл өөр хувийн мэдээлэл хэлсэн бол түүнийг нь заавал санаж, асуухад нь зөв хариул.
 
 МЭДЛЭГИЙН САН:
 ${knowledgeBase}`,
@@ -58,17 +59,33 @@ ${knowledgeBase}`,
       );
     }
 
-    const rawHistory = incomingMessages.slice(0, -1).map((m) => ({
-      role: m.role === "user" ? "user" : "model",
-      parts: [{ text: (m.text ?? m.content ?? "").trim() }],
-    }));
+    const mapped: Content[] = incomingMessages
+      .slice(0, -1)
+      .map((m) => ({
+        role: m.role === "user" ? "user" : "model",
+        parts: [{ text: (m.text ?? m.content ?? "").trim() }],
+      }))
+      .filter((m) => m.parts[0].text.length > 0);
 
     // Gemini API нь history заавал "user" ролоор эхлэхийг шаарддаг тул эхний bot мэндчилгээг алгасна
-    const firstUserIndex = rawHistory.findIndex((m) => m.role === "user");
-    const history =
-      firstUserIndex === -1
-        ? []
-        : rawHistory.slice(firstUserIndex).filter((m) => m.parts[0].text);
+    const firstUserIndex = mapped.findIndex((m) => m.role === "user");
+    const sliced = firstUserIndex === -1 ? [] : mapped.slice(firstUserIndex);
+
+    // Дараалсан ижил ролуудыг нэгтгэж Gemini-ийн алдаанаас сэргийлнэ
+    const history: Content[] = [];
+    for (const msg of sliced) {
+      const prev = history[history.length - 1];
+      if (prev && prev.role === msg.role) {
+        prev.parts.push({ text: msg.parts[0].text });
+      } else {
+        history.push(msg);
+      }
+    }
+
+    // Сүүлийн history мессеж "user" бол хасна (latestText бас "user" тул давхцахаас сэргийлнэ)
+    if (history.length > 0 && history[history.length - 1].role === "user") {
+      history.pop();
+    }
 
     const chat = model.startChat({ history });
     const result = await chat.sendMessage(latestText);
