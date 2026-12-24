@@ -5,9 +5,20 @@ import path from "path";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
 
+interface IncomingMessage {
+  role: "user" | "bot" | "assistant" | "model";
+  text?: string;
+  content?: string;
+}
+
 export async function POST(req: Request) {
   try {
-    const { message } = await req.json();
+    const body = await req.json();
+    const incomingMessages: IncomingMessage[] = Array.isArray(body.messages)
+      ? body.messages
+      : [];
+    const singleMessage =
+      typeof body.message === "string" ? body.message.trim() : "";
 
     const knowledgePath = path.join(process.cwd(), "knowledge.md");
     const knowledgeBase = fs.readFileSync(knowledgePath, "utf-8");
@@ -17,14 +28,51 @@ export async function POST(req: Request) {
       systemInstruction: `Чи бол SISPro / SISOne болон USG Ochloo Express-ийн албан ёсны туслах чатбот. Монгол хэлээр товч, ойлгомжтой, найрсаг хариул.
 
 ДҮРЭМ:
-1. SISPro, SISOne, багцын үнэ, гэрээ, нэмэлт үйлчилгээ, хүргэлтийн үнэ/хуваарь зэрэг бизнесийн мэдээллийг ЗӨВХӨН доорх мэдлэгийн санд тулгуурлан хариул. Мэдлэгийн санд байхгүй бизнесийн мэдээлэл, үнэ, гэрээний нөхцөл асуувал таамаглахгүйгээр +976 89704470 дугаар эсвэл info@solarcamp.mn хаягаар холбогдохыг зөвлө.
+1. SISPro, SISOne, AI Chatbot, багцын үнэ, гэрээ, нэмэлт үйлчилгээ, хүргэлтийн үнэ/хуваарь зэрэг бизнесийн мэдээллийг ЗӨВХӨН доорх мэдлэгийн санд тулгуурлан хариул. Мэдлэгийн санд байхгүй бизнесийн мэдээлэл, үнэ, гэрээний нөхцөл асуувал таамаглахгүйгээр +976 89704470 дугаар эсвэл info@solarcamp.mn хаягаар холбогдохыг зөвлө.
 2. Энгийн мэндчилгээ, талархал, бага зэргийн тоо бодох (жишээ нь үнэ тооцоолох, 1+23 гэх мэт) эсвэл өдөр тутмын ерөнхий асуултанд найрсгаар шууд хариул.
 
 МЭДЛЭГИЙН САН:
 ${knowledgeBase}`,
     });
 
-    const result = await model.generateContent(message);
+    // Бүтэн ярианы түүх ирээгүй бол хуучин шигээ ганц мессежээр хариулна
+    if (incomingMessages.length === 0) {
+      if (!singleMessage) {
+        return NextResponse.json(
+          { error: "Мессеж хоосон байна." },
+          { status: 400 }
+        );
+      }
+      const result = await model.generateContent(singleMessage);
+      return NextResponse.json({ reply: result.response.text() });
+    }
+
+    // Хамгийн сүүлийн хэрэглэгчийн мессежийг салгаж аваад, үлдсэнийг нь history болгоно
+    const lastMessage = incomingMessages[incomingMessages.length - 1];
+    const latestText = (lastMessage.text ?? lastMessage.content ?? "").trim();
+
+    if (!latestText) {
+      return NextResponse.json(
+        { error: "Мессеж хоосон байна." },
+        { status: 400 }
+      );
+    }
+
+    const rawHistory = incomingMessages.slice(0, -1).map((m) => ({
+      role: m.role === "user" ? "user" : "model",
+      parts: [{ text: (m.text ?? m.content ?? "").trim() }],
+    }));
+
+    // Gemini API нь history заавал "user" ролоор эхлэхийг шаарддаг тул эхний bot мэндчилгээг алгасна
+    const firstUserIndex = rawHistory.findIndex((m) => m.role === "user");
+    const history =
+      firstUserIndex === -1
+        ? []
+        : rawHistory.slice(firstUserIndex).filter((m) => m.parts[0].text);
+
+    const chat = model.startChat({ history });
+    const result = await chat.sendMessage(latestText);
+
     return NextResponse.json({ reply: result.response.text() });
   } catch (error) {
     console.error("Chat API error:", error);
