@@ -236,7 +236,7 @@ export default function Home() {
     lastQuestionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [messages, loading]);
 
-  const requestReply = async (text: string) => {
+  const requestReply = async (nextMessages: Message[]) => {
     const current = conversation.current;
     setLoading(true);
     let reply: Message;
@@ -244,7 +244,9 @@ export default function Home() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text }),
+        body: JSON.stringify({
+          messages: nextMessages.filter((m) => !m.failed),
+        }),
       });
       const data = await res.json();
       reply = data.reply
@@ -265,8 +267,9 @@ export default function Home() {
   const ask = (value: string) => {
     const text = value.trim();
     if (!text || loading) return;
-    setMessages((prev) => [...prev, { role: "user", text }]);
-    requestReply(text);
+    const nextMessages: Message[] = [...messages, { role: "user", text }];
+    setMessages(nextMessages);
+    requestReply(nextMessages);
   };
 
   const submit = () => {
@@ -277,9 +280,9 @@ export default function Home() {
 
   const retry = () => {
     if (loading || lastQuestion < 0) return;
-    const { text } = messages[lastQuestion];
-    setMessages((prev) => prev.slice(0, -1));
-    requestReply(text);
+    const nextMessages = messages.slice(0, -1);
+    setMessages(nextMessages);
+    requestReply(nextMessages);
   };
 
   const reset = () => {
