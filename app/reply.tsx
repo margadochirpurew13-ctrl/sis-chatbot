@@ -1,74 +1,189 @@
-import type { ReactNode } from "react";
+"use client";
 
-// Загварын хариултад гардаг Markdown-ы хэсэг: **тод**, жагсаалт, гарчиг, холбоос, утас, имэйл.
-const INLINE =
-  /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s)*]+[^\s)*.,;:!?])|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|(\+976[ -]?\d{4}[ -]?\d{4})/g;
+import React, { useState } from "react";
 
-function inline(text: string): ReactNode[] {
-  const out: ReactNode[] = [];
-  let last = 0;
-  for (const m of text.matchAll(INLINE)) {
-    if (m.index > last) out.push(text.slice(last, m.index));
-    last = m.index + m[0].length;
-    const [, bold, label, href, url, email, phone] = m;
-    if (bold) {
-      out.push(
-        <strong key={m.index} className="font-semibold">
-          {inline(bold)}
-        </strong>
-      );
-      continue;
-    }
-    const target =
-      href ?? url ?? (email ? `mailto:${email}` : `tel:${phone.replace(/[ -]/g, "")}`);
-    const external = Boolean(href ?? url);
-    out.push(
-      <a
-        key={m.index}
-        href={target}
-        {...(external && { target: "_blank", rel: "noopener noreferrer" })}
-        className="text-accent-ink underline decoration-accent-ink/30 underline-offset-4 transition-colors hover:decoration-accent-ink"
-      >
-        {label ?? url ?? email ?? phone}
-      </a>
-    );
-  }
-  if (last < text.length) out.push(text.slice(last));
-  return out;
+interface ReplyProps {
+  text: string;
 }
 
-export function Reply({ text }: { text: string }) {
-  return (
-    <div className="text-base leading-7 tabular-nums break-words">
-      {text.split("\n").map((raw, i) => {
-        const line = raw.trim();
-        if (!line) return <div key={i} className="h-3" />;
+export function exportReplyAsPdf(text: string) {
+  const win = window.open("", "_blank", "width=800,height=900");
+  if (!win) {
+    alert("Pop-up цонх блоклогдсон байна. Зөвшөөрөөд дахин оролдоно уу.");
+    return;
+  }
 
-        const heading = line.match(/^#{1,6}\s+(.+)$/);
-        if (heading) {
+  const safeHtml = text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(
+      /!\[([^\]]*)\]\(([^)]+)\)/g,
+      `<div style="margin:14px 0;"><img src="$2" alt="$1" style="max-width:100%;border-radius:10px;border:1px solid #e5e7eb;" /></div>`
+    )
+    .replace(/\*\*([^*]+)\*\*/g, `<strong>$1</strong>`)
+    .replace(/\n/g, "<br/>");
+
+  win.document.write(`
+    <!doctype html>
+    <html lang="mn">
+      <head>
+        <meta charset="utf-8" />
+        <title>SISPro & Ochloo — Заавар / Мэдээлэл</title>
+        <style>
+          body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: #111827;
+            padding: 36px;
+            line-height: 1.65;
+            font-size: 14px;
+          }
+          .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 2px solid #ff6a2b;
+            padding-bottom: 12px;
+            margin-bottom: 24px;
+          }
+          .brand {
+            font-size: 18px;
+            font-weight: 700;
+          }
+          .sis { color: #2563eb; }
+          .ochloo { color: #ea580c; }
+          .date { font-size: 12px; color: #6b7280; }
+          .content { white-space: normal; }
+          .footer {
+            margin-top: 32px;
+            padding-top: 12px;
+            border-top: 1px solid #e5e7eb;
+            font-size: 12px;
+            color: #6b7280;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div class="brand"><span class="sis">SISPro</span> &amp; <span class="ochloo">Ochloo</span></div>
+          <div class="date">${new Date().toLocaleDateString("mn-MN")}</div>
+        </div>
+        <div class="content">${safeHtml}</div>
+        <div class="footer">
+          Холбоо барих: SISPro 8970 4470 • Ochloo 8001 8041 • info@solarcamp.mn
+        </div>
+        <script>
+          window.onload = function() {
+            setTimeout(function() { window.print(); }, 250);
+          };
+        </script>
+      </body>
+    </html>
+  `);
+  win.document.close();
+}
+
+export function Reply({ text }: ReplyProps) {
+  const [zoomSrc, setZoomSrc] = useState<string | null>(null);
+
+  const lines = text.split("\n");
+
+  const renderInline = (line: string, keyPrefix: string) => {
+    const tokenRegex =
+      /(!\[[^\]]*\]\([^)]+\)|\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*)/g;
+    const parts = line.split(tokenRegex);
+
+    return parts.map((part, idx) => {
+      const key = `${keyPrefix}-${idx}`;
+
+      const imgMatch = part.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+      if (imgMatch) {
+        const [, alt, src] = imgMatch;
+        return (
+          <div key={key} className="my-3">
+            <img
+              src={src}
+              alt={alt || "Заавар зураг"}
+              onClick={() => setZoomSrc(src)}
+              className="max-h-80 w-auto cursor-zoom-in rounded-xl border border-line/80 bg-card/50 object-contain shadow-md transition-transform hover:scale-[1.01]"
+            />
+            {alt && <p className="mt-1 text-xs text-muted">{alt}</p>}
+          </div>
+        );
+      }
+
+      const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      if (linkMatch) {
+        const [, label, href] = linkMatch;
+        const isPdf = href.toLowerCase().endsWith(".pdf");
+        if (isPdf) {
           return (
-            <p key={i} className="font-semibold">
-              {inline(heading[1])}
-            </p>
+            <a
+              key={key}
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              download
+              className="my-2 inline-flex items-center gap-2 rounded-xl border border-ochloo/50 bg-card/80 px-4 py-2 text-sm font-medium text-ochloo-ink transition-colors hover:bg-raised"
+            >
+              <span>📄</span>
+              <span>{label}</span>
+            </a>
           );
         }
+        return (
+          <a
+            key={key}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-accent-ink underline underline-offset-4 hover:opacity-80"
+          >
+            {label}
+          </a>
+        );
+      }
 
-        const item = line.match(/^([*\-•]|\d+[.)])\s+(.+)$/);
-        if (item) {
-          const nested = /^\s{2,}/.test(raw);
-          const ordered = /\d/.test(item[1]);
+      const boldMatch = part.match(/^\*\*([^*]+)\*\*$/);
+      if (boldMatch) {
+        return (
+          <strong key={key} className="font-semibold text-ink">
+            {boldMatch[1]}
+          </strong>
+        );
+      }
+
+      return <React.Fragment key={key}>{part}</React.Fragment>;
+    });
+  };
+
+  return (
+    <>
+      <div className="space-y-1.5 text-base leading-7 text-ink/95">
+        {lines.map((line, i) => {
+          if (!line.trim()) {
+            return <div key={i} className="h-2" />;
+          }
           return (
-            <div key={i} className={`flex gap-3 py-0.5 ${nested ? "pl-6" : ""}`}>
-              <span aria-hidden={!ordered} className="shrink-0 text-muted">
-                {ordered ? item[1] : "–"}
-              </span>
-              <span className="min-w-0">{inline(item[2])}</span>
+            <div key={i} className="break-words">
+              {renderInline(line, `line-${i}`)}
             </div>
           );
-        }
+        })}
+      </div>
 
-        return <p key={i}>{inline(line)}</p>;
-      })}
-    </div>
+      {zoomSrc && (
+        <div
+          onClick={() => setZoomSrc(null)}
+          className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+        >
+          <img
+            src={zoomSrc}
+            alt="Томруулсан зураг"
+            className="max-h-[90vh] max-w-[90vw] rounded-2xl border border-line object-contain shadow-2xl"
+          />
+        </div>
+      )}
+    </>
   );
 }

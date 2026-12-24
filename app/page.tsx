@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ClipboardEvent,
+  type ReactNode,
+} from "react";
 import { motion } from "framer-motion";
 import {
   contacts,
@@ -10,11 +17,18 @@ import {
   questionGroups,
   quickQuestions,
 } from "./content";
-import { Reply } from "./reply";
+import { Reply, exportReplyAsPdf } from "./reply";
+
+interface AttachedImage {
+  data: string;
+  mimeType: string;
+  preview: string;
+}
 
 interface Message {
   role: "user" | "bot";
   text: string;
+  image?: string;
   failed?: boolean;
   isNew?: boolean;
 }
@@ -43,6 +57,19 @@ const SendIcon = () => (
     <path d="M12 19V5M5 12l7-7 7 7" />
   </Icon>
 );
+const ImageIcon = () => (
+  <Icon>
+    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+    <circle cx="8.5" cy="8.5" r="1.5" />
+    <polyline points="21 15 16 10 5 21" />
+  </Icon>
+);
+const CloseIcon = () => (
+  <Icon size={14}>
+    <line x1="18" y1="6" x2="6" y2="18" />
+    <line x1="6" y1="6" x2="18" y2="18" />
+  </Icon>
+);
 const NewChatIcon = () => (
   <Icon>
     <path d="M12 5v14M5 12h14" />
@@ -62,6 +89,14 @@ const CopyIcon = () => (
 const CheckIcon = () => (
   <Icon size={14}>
     <polyline points="20 6 9 17 4 12" />
+  </Icon>
+);
+const PdfIcon = () => (
+  <Icon size={14}>
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+    <polyline points="14 2 14 8 20 8" />
+    <line x1="16" y1="13" x2="8" y2="13" />
+    <line x1="16" y1="17" x2="8" y2="17" />
   </Icon>
 );
 
@@ -132,7 +167,7 @@ function BotMessage({ text, isNew = false }: { text: string; isNew?: boolean }) 
       <MascotAvatar />
       <div className="min-w-0 flex-1">
         <Reply text={displayed} />
-        <div className="mt-2 flex items-center gap-2">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleCopy}
@@ -149,6 +184,14 @@ function BotMessage({ text, isNew = false }: { text: string; isNew?: boolean }) 
                 Хуулах
               </>
             )}
+          </button>
+          <button
+            type="button"
+            onClick={() => exportReplyAsPdf(text)}
+            className="flex items-center gap-1.5 rounded-md border border-line/70 bg-card/50 px-2 py-1 text-xs text-muted transition-colors hover:bg-raised hover:text-ink"
+          >
+            <PdfIcon />
+            PDF үүсгэх
           </button>
         </div>
       </div>
@@ -249,7 +292,6 @@ function Sidebar({
 function StartScreen({ onAsk }: { onAsk: (q: string) => void }) {
   return (
     <div className="my-auto py-8 sm:py-12">
-      {/* Том Hero хэсэг */}
       <div className="flex flex-col items-center text-center">
         <div className="relative mb-6">
           <div
@@ -295,7 +337,6 @@ function StartScreen({ onAsk }: { onAsk: (q: string) => void }) {
           Системийн багц, автомат мессенжер холболт болон Улаанбаатар хотын хүргэлтийн талаар хүссэнээ асуугаарай.
         </motion.p>
 
-        {/* Том үйлдлийн товчнууд */}
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
@@ -318,7 +359,6 @@ function StartScreen({ onAsk }: { onAsk: (q: string) => void }) {
           </button>
         </motion.div>
 
-        {/* Итгэл төрүүлэх жижиг тоон үзүүлэлтүүд */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -340,7 +380,6 @@ function StartScreen({ onAsk }: { onAsk: (q: string) => void }) {
         </motion.div>
       </div>
 
-      {/* Багц ба Хүргэлтийн картууд */}
       <motion.div
         initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
@@ -426,9 +465,11 @@ function StartScreen({ onAsk }: { onAsk: (q: string) => void }) {
 export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
+  const [image, setImage] = useState<AttachedImage | null>(null);
   const [loading, setLoading] = useState(false);
   const lastQuestionRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const conversation = useRef(0);
 
   const started = messages.length > 0;
@@ -438,7 +479,55 @@ export default function Home() {
     lastQuestionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [messages, loading]);
 
-  const requestReply = async (text: string, prevMessages: Message[]) => {
+  const readImageFile = (file: File) => {
+    if (!file.type.startsWith("image/")) return;
+    if (file.size > 5 * 1024 * 1024) {
+      alert("Зургийн хэмжээ 5MB-аас бага байх ёстой.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result === "string") {
+        const [, base64] = result.split(",");
+        if (base64) {
+          setImage({
+            data: base64,
+            mimeType: file.type,
+            preview: result,
+          });
+        }
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) readImageFile(file);
+    e.target.value = "";
+  };
+
+  const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          readImageFile(file);
+          break;
+        }
+      }
+    }
+  };
+
+  const requestReply = async (
+    text: string,
+    prevMessages: Message[],
+    attached?: AttachedImage | null
+  ) => {
     const current = conversation.current;
     setLoading(true);
 
@@ -455,7 +544,13 @@ export default function Home() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, history }),
+        body: JSON.stringify({
+          message: text,
+          history,
+          image: attached
+            ? { data: attached.data, mimeType: attached.mimeType }
+            : null,
+        }),
       });
       const data = await res.json();
       reply = data.reply
@@ -473,17 +568,22 @@ export default function Home() {
     setLoading(false);
   };
 
-  const ask = (value: string) => {
+  const ask = (value: string, attached?: AttachedImage | null) => {
     const text = value.trim();
-    if (!text || loading) return;
+    if ((!text && !attached) || loading) return;
     const prevMessages = messages;
-    setMessages((prev) => [...prev, { role: "user", text }]);
-    requestReply(text, prevMessages);
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", text, image: attached?.preview },
+    ]);
+    requestReply(text, prevMessages, attached);
   };
 
   const submit = () => {
-    if (!input.trim() || loading) return;
-    ask(input);
+    if ((!input.trim() && !image) || loading) return;
+    const currentImage = image;
+    setImage(null);
+    ask(input, currentImage);
     setInput("");
   };
 
@@ -499,6 +599,7 @@ export default function Home() {
     conversation.current += 1;
     setMessages([]);
     setInput("");
+    setImage(null);
     setLoading(false);
     inputRef.current?.focus();
   };
@@ -546,11 +647,20 @@ export default function Home() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.2 }}
                     ref={i === lastQuestion ? lastQuestionRef : undefined}
-                    className="flex scroll-mt-6 justify-end"
+                    className="flex scroll-mt-6 flex-col items-end gap-2"
                   >
-                    <p className="max-w-[85%] rounded-2xl bg-accent-soft px-4 py-2.5 text-base leading-6 break-words whitespace-pre-wrap">
-                      {m.text}
-                    </p>
+                    {m.image && (
+                      <img
+                        src={m.image}
+                        alt="Илгээсэн зураг"
+                        className="max-h-64 max-w-[75%] rounded-2xl border border-line/80 object-contain shadow-md"
+                      />
+                    )}
+                    {m.text && (
+                      <p className="max-w-[85%] rounded-2xl bg-accent-soft px-4 py-2.5 text-base leading-6 break-words whitespace-pre-wrap">
+                        {m.text}
+                      </p>
+                    )}
                   </motion.div>
                 ) : m.failed ? (
                   <div key={i} className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -605,6 +715,26 @@ export default function Home() {
             </div>
           )}
 
+          {image && (
+            <div className="mb-2 flex items-center gap-3">
+              <div className="relative inline-block">
+                <img
+                  src={image.preview}
+                  alt="Сонгосон зураг"
+                  className="h-20 w-20 rounded-xl border border-line object-cover shadow-md"
+                />
+                <button
+                  type="button"
+                  onClick={() => setImage(null)}
+                  aria-label="Зураг устгах"
+                  className="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full border border-line bg-card text-ink shadow hover:bg-raised"
+                >
+                  <CloseIcon />
+                </button>
+              </div>
+            </div>
+          )}
+
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -612,11 +742,28 @@ export default function Home() {
             }}
             className="flex items-end gap-2 rounded-2xl border border-line/80 bg-card/75 p-2 shadow-lg shadow-black/20 backdrop-blur-md transition-colors focus-within:border-ochloo/80"
           >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Зураг хавсаргах"
+              className="grid size-11 shrink-0 place-items-center rounded-lg text-secondary transition-colors hover:bg-raised hover:text-ink disabled:opacity-50"
+            >
+              <ImageIcon />
+            </button>
             <textarea
               ref={inputRef}
               rows={1}
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              onPaste={handlePaste}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
@@ -624,12 +771,12 @@ export default function Home() {
                 }
               }}
               aria-label="Асуулт"
-              placeholder="Асуултаа бичнэ үү"
+              placeholder="Асуултаа бичнэ үү эсвэл зураг оруулна уу"
               className="field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-base leading-6 outline-none placeholder:text-muted"
             />
             <button
               type="submit"
-              disabled={loading || !input.trim()}
+              disabled={loading || (!input.trim() && !image)}
               aria-label="Илгээх"
               className="grid size-11 shrink-0 place-items-center rounded-lg bg-accent text-white transition-colors hover:bg-accent-hover disabled:bg-raised disabled:text-muted"
             >

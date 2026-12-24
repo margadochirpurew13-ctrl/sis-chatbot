@@ -11,17 +11,28 @@ interface HistoryItem {
   text?: string;
 }
 
+interface ImagePayload {
+  data?: string;
+  mimeType?: string;
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
     const message = typeof body.message === "string" ? body.message.trim() : "";
+    const image: ImagePayload | null =
+      body.image &&
+      typeof body.image.data === "string" &&
+      typeof body.image.mimeType === "string"
+        ? body.image
+        : null;
     const historyInput: HistoryItem[] = Array.isArray(body.history)
       ? body.history
       : [];
 
-    if (!message) {
+    if (!message && !image) {
       return NextResponse.json(
-        { error: "Мессеж хоосон байна." },
+        { error: "Мессеж эсвэл зураг хоосон байна." },
         { status: 400 }
       );
     }
@@ -35,8 +46,10 @@ export async function POST(req: Request) {
 
 ДҮРЭМ:
 1. SISPro, SISOne, AI Chatbot ("Автомат мессенжер холболт" — 165,000₮/сар), багцын үнэ, гэрээ, нэмэлт үйлчилгээ, хүргэлтийн үнэ/хуваарь зэрэг бизнесийн мэдээллийг ЗӨВХӨН доорх мэдлэгийн санд тулгуурлан хариул. Мэдлэгийн санд байхгүй бизнесийн мэдээлэл, үнэ, гэрээний нөхцөл асуувал таамаглахгүйгээр +976 89704470 дугаар эсвэл info@solarcamp.mn хаягаар холбогдохыг зөвлө.
-2. Энгийн мэндчилгээ, талархал, бага зэргийн тоо бодох эсвэл өдөр тутмын ерөнхий асуултанд найрсгаар шууд хариул.
-3. Хэрэглэгч энэ ярианд бичсэн бүх текстийг заавал санаж, дараагийн асуултанд нь уялдуулж хариул.
+2. Мэдлэгийн сан дотор зураг ![Тайлбар](/guides/...) эсвэл PDF [Нэр](/guides/...pdf) холбоос байвал хариултдаа яг тэр хэвээр нь оруулж өг.
+3. Хэрэв хэрэглэгч зураг (screenshot, алдааны зураг, баримт гэх мэт) явуулбал зургийг анхааралтай уншиж, тайлбарлаж, асуудлыг нь шийдэхэд туслаарай.
+4. Энгийн мэндчилгээ, талархал, бага зэргийн тоо бодох эсвэл өдөр тутмын ерөнхий асуултанд найрсгаар шууд хариул.
+5. Хэрэглэгч энэ ярианд бичсэн бүх текстийг заавал санаж, дараагийн асуултанд нь уялдуулж хариул.
 
 МЭДЛЭГИЙН САН:
 ${knowledgeBase}`,
@@ -55,11 +68,9 @@ ${knowledgeBase}`,
       }))
       .filter((m) => (m.parts[0]?.text ?? "").length > 0);
 
-    // Gemini API нь history заавал "user" ролоор эхлэхийг шаарддаг
     const firstUserIndex = past.findIndex((m) => m.role === "user");
     const sliced = firstUserIndex === -1 ? [] : past.slice(firstUserIndex);
 
-    // Дараалсан ижил ролуудыг нэгтгэнэ
     const history: Content[] = [];
     for (const msg of sliced) {
       const prev = history[history.length - 1];
@@ -76,7 +87,21 @@ ${knowledgeBase}`,
     }
 
     const chat = model.startChat({ history });
-    const result = await chat.sendMessage(message);
+
+    const parts: Array<
+      string | { inlineData: { data: string; mimeType: string } }
+    > = [];
+    if (image?.data && image?.mimeType) {
+      parts.push({
+        inlineData: {
+          data: image.data,
+          mimeType: image.mimeType,
+        },
+      });
+    }
+    parts.push(message || "Энэ зургийг уншаад, надад тайлбарлаж туслаач.");
+
+    const result = await chat.sendMessage(parts);
 
     return NextResponse.json({ reply: result.response.text() });
   } catch (error) {
